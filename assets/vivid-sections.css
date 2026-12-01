@@ -999,3 +999,16 @@
 .pp-quote__group legend { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 700; }
 .pp-quote__check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14px; line-height: 1.35; cursor: pointer; }
 .pp-quote__check input { margin-top: 3px; flex: 0 0 auto; width: 16px; height: 16px; }
+
+/* Neon flex template */
+.pp-info--neon .pp-qty { display: none !important; }
+.pp-neon { margin: 4px 0 16px; padding: 16px; border: 1px solid var(--line-strong, rgba(255,255,255,.18)); border-radius: 10px; background: rgba(255,255,255,.03); box-sizing: border-box; max-width: 100%; }
+.pp-neon__rate { margin: 0 0 12px; font-size: 14px; opacity: .85; line-height: 1.45; }
+.pp-neon__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.pp-neon__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 700; }
+.pp-neon__field select, .pp-neon__field input { width: 100%; box-sizing: border-box; height: 42px; padding: 0 10px; border: 1px solid #b8c7cd; border-radius: 8px; font: inherit; font-size: 15px; background: #fff; color: #082a38; }
+.pp-neon__help { margin: 6px 0 0; font-size: 13px; line-height: 1.45; opacity: .8; }
+.pp-neon__help.is-warn { opacity: 1; color: #ffb4a8; font-weight: 600; }
+.pp-neon__total { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.14)); font-size: 15px; line-height: 1.5; }
+.pp-neon__total small { opacity: .75; font-size: 12px; }
+@media (max-width: 640px) { .pp-neon__grid { grid-template-columns: 1fr; } }

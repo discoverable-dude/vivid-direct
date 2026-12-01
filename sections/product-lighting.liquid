@@ -67,7 +67,7 @@
       </div>
 
       <!-- Info panel -->
-      <div class="pp-info{% if section.settings.quote_mode %} pp-info--quote{% endif %}">
+      <div class="pp-info{% if section.settings.quote_mode %} pp-info--quote{% endif %}{% if section.settings.neon_mode %} pp-info--neon{% endif %}">
 
         {%- comment -%} Breadcrumb — inside info panel, right-column position matches design {%- endcomment -%}
         {%- assign crumb_coll = collection -%}
@@ -160,6 +160,57 @@
           {%- assign pp_variant_picker_block = section.blocks | where: "type", "variant_picker" | first -%}
           {%- if pp_variant_picker_block -%}
             {%- render 'product-variant-picker', product: product, block: pp_variant_picker_block, product_form_id: pp_form_id -%}
+          {%- endif -%}
+
+          {%- if section.settings.neon_mode -%}
+            {%- liquid
+              assign neon_max = product.metafields.custom.max_run_length_m.value | default: 5 | plus: 0
+              assign neon_feed_max = product.metafields.custom.neon_feed_max_m.value | default: 5 | plus: 0
+              assign neon_cables = product.metafields.custom.neon_cable_colours.value
+              assign neon_ends = product.metafields.custom.neon_end_types.value
+              assign neon_addons = product.metafields.custom.neon_add_ons.value
+            -%}
+            <div class="pp-neon" data-neon data-max="{{ neon_max }}" data-title="{{ product.title | escape }}"{% if neon_addons != blank %} data-addons="{{ neon_addons | json | escape }}"{% endif %}>
+              <p class="pp-neon__rate">Sold by the metre. Choose the length you need and we will supply it in one piece.</p>
+              <div class="pp-neon__grid">
+                <label class="pp-neon__field">
+                  <span>Neon length</span>
+                  <select data-neon-length aria-label="Neon length in metres">
+                    {%- for i in (1..neon_max) -%}<option value="{{ i }}"{% if i == 1 %} selected{% endif %}>{{ i }} {% if i == 1 %}metre{% else %}metres{% endif %}</option>{%- endfor -%}
+                  </select>
+                </label>
+                <label class="pp-neon__field">
+                  <span>Power feed length</span>
+                  <select data-neon-feed aria-label="Power feed cable length in metres">
+                    {%- for i in (1..neon_feed_max) -%}<option value="{{ i }}"{% if i == 1 %} selected{% endif %}>{{ i }} {% if i == 1 %}metre{% else %}metres{% endif %}</option>{%- endfor -%}
+                  </select>
+                </label>
+                <label class="pp-neon__field">
+                  <span>Cable colour</span>
+                  <select data-neon-cable aria-label="Cable colour">
+                    {%- if neon_cables != blank -%}
+                      {%- for c in neon_cables -%}<option value="{{ c | escape }}">{{ c }}</option>{%- endfor -%}
+                    {%- else -%}
+                      <option value="Black">Black</option><option value="White">White</option>
+                    {%- endif -%}
+                  </select>
+                </label>
+                {%- if neon_ends != blank -%}
+                  <label class="pp-neon__field">
+                    <span>End type</span>
+                    <select data-neon-end aria-label="End type">
+                      {%- for e in neon_ends -%}<option value="{{ e | escape }}">{{ e }}</option>{%- endfor -%}
+                    </select>
+                  </label>
+                {%- endif -%}
+              </div>
+              <label class="pp-neon__field pp-neon__exact">
+                <span>Exact finished length (optional)</span>
+                <input type="text" data-neon-exact inputmode="text" autocomplete="off" placeholder="For example 7750mm" aria-describedby="neon-exact-help-{{ section.id }}">
+              </label>
+              <p class="pp-neon__help" id="neon-exact-help-{{ section.id }}" data-neon-help>We sell by the full metre. If you need an exact size, tell us here and we will cut it to length. For example, 7750mm is supplied as 8 metres.</p>
+              <p class="pp-neon__total" data-neon-total aria-live="polite"></p>
+            </div>
           {%- endif -%}
 
           {%- if section.settings.quote_mode -%}
@@ -604,6 +655,122 @@
 }());
 </script>
 
+{%- if section.settings.neon_mode -%}
+<script>
+(function () {
+  var sid = '{{ section.id }}';
+  var box = document.querySelector('[data-neon]');
+  var form = document.getElementById('pp-form-' + sid);
+  if (!box || !form) return;
+  var max = parseInt(box.getAttribute('data-max'), 10) || 5;
+  var lenSel = box.querySelector('[data-neon-length]'), feedSel = box.querySelector('[data-neon-feed]'), cableSel = box.querySelector('[data-neon-cable]');
+  var endSel = box.querySelector('[data-neon-end]'), exact = box.querySelector('[data-neon-exact]'), help = box.querySelector('[data-neon-help]'), totalEl = box.querySelector('[data-neon-total]');
+  var helpDefault = help.textContent;
+  var addons = {}; try { addons = JSON.parse(box.getAttribute('data-addons') || '{}') || {}; } catch (e) { addons = {}; }
+  var variants = [];
+  try { variants = JSON.parse((document.getElementById('pp-variants-' + sid) || {}).textContent || '[]'); } catch (e) {}
+  var vidInput = document.getElementById('pp-vid-' + sid), atc = document.getElementById('pp-atc-' + sid);
+  var priceTag = document.querySelector('#pp-price-' + sid + ' .pp-price__tag');
+  if (priceTag) priceTag.textContent = 'per metre ex VAT';
+  var cache = {};
+
+  function money(c) { return (c / 100).toLocaleString('en-GB', { style: 'currency', currency: '{{ cart.currency.iso_code | default: shop.currency }}' }); }
+  function addon(kind, name) { var g = addons[kind] || {}; return g[name] || null; }
+  function addonPrice(a) {
+    if (!a || !a.handle) return Promise.resolve(null);
+    if (cache[a.handle]) return cache[a.handle].then(pick);
+    cache[a.handle] = fetch('/products/' + a.handle + '.js').then(function (r) { return r.json(); }).catch(function () { return null; });
+    return cache[a.handle].then(pick);
+    function pick(p) { if (!p) return null; var v = p.variants.filter(function (x) { return String(x.id) === String(a.variant_id); })[0] || p.variants[0]; return v ? { id: v.id, price: v.price, available: v.available } : null; }
+  }
+  function currentVariant() {
+    var id = vidInput && parseInt(vidInput.value, 10);
+    return variants.filter(function (v) { return v.id === id; })[0] || null;
+  }
+  function parseExact(txt) {
+    var t = String(txt || '').toLowerCase().replace(/,/g, '.').replace(/\s+/g, '');
+    var m = t.match(/^([0-9]*\.?[0-9]+)(mm|cm|m)?$/);
+    if (!m) return null;
+    var n = parseFloat(m[1]), u = m[2];
+    if (u === 'mm') return n;
+    if (u === 'cm') return n * 10;
+    if (u === 'm') return n * 1000;
+    return n < 100 ? n * 1000 : n;
+  }
+  function onExact() {
+    var mm = parseExact(exact.value);
+    if (!exact.value.trim()) { help.textContent = helpDefault; help.classList.remove('is-warn'); render(); return; }
+    if (mm === null || mm <= 0) { help.textContent = 'Please enter a length such as 7750mm or 7.75m.'; help.classList.add('is-warn'); render(); return; }
+    var need = Math.ceil(mm / 1000);
+    if (need > max) {
+      help.textContent = 'That is longer than a single run of this neon (' + max + ' metres). Please order it as separate runs, or call us on 0203 916 6116.';
+      help.classList.add('is-warn'); lenSel.value = String(max);
+    } else {
+      lenSel.value = String(need); help.classList.remove('is-warn');
+      help.textContent = Math.round(mm) + 'mm is supplied as ' + need + (need === 1 ? ' metre' : ' metres') + ', cut to your exact length.';
+    }
+    render();
+  }
+  function selections() {
+    return { L: parseInt(lenSel.value, 10) || 1, F: parseInt(feedSel.value, 10) || 1, cable: cableSel ? cableSel.value : '', end: endSel ? endSel.value : '' };
+  }
+  function render() {
+    var v = currentVariant(), sel = selections();
+    var cableA = addon('cable', sel.cable), endA = addon('end', sel.end);
+    Promise.all([addonPrice(cableA), addonPrice(endA)]).then(function (res) {
+      var cableP = res[0], endP = res[1];
+      var base = v ? v.price * sel.L : 0, extra = (cableP ? cableP.price * sel.F : 0) + (endP ? endP.price : 0), total = base + extra;
+      var parts = [];
+      parts.push(sel.L + (sel.L === 1 ? ' metre' : ' metres') + ' of neon: ' + money(base));
+      if (cableP) parts.push('power feed ' + sel.F + ' m (' + sel.cable + '): ' + money(cableP.price * sel.F));
+      if (endP) parts.push('end type: ' + money(endP.price));
+      totalEl.innerHTML = '<strong>Total ' + money(total) + '</strong> ex VAT <small>(' + money(Math.round(total * 1.2)) + ' inc VAT)</small><br><small>' + parts.join(' + ') + '</small>';
+      if (atc && v && v.available) { var pe = atc.querySelector('.pp-atc__price'); if (pe) pe.textContent = money(total); }
+      // show option costs in the dropdown labels
+      if (cableSel) [].forEach.call(cableSel.options, function (o) { var a = addon('cable', o.value); if (!a) return; addonPrice(a).then(function (p) { if (p) o.textContent = o.value + ' (+' + money(p.price) + ' per metre)'; }); });
+      if (endSel) [].forEach.call(endSel.options, function (o) { var a = addon('end', o.value); if (!a) return; addonPrice(a).then(function (p) { if (p) o.textContent = o.value + ' (+' + money(p.price) + ')'; }); });
+    });
+  }
+
+  [lenSel, feedSel, cableSel, endSel].forEach(function (el) { if (el) el.addEventListener('change', render); });
+  lenSel.addEventListener('change', function () { if (exact.value.trim()) { var mm = parseExact(exact.value); if (mm && Math.ceil(mm / 1000) > (parseInt(lenSel.value, 10) || 1)) help.textContent = 'Your exact length of ' + Math.round(mm) + 'mm is more than the length selected. Please choose ' + Math.ceil(mm / 1000) + ' metres or more.'; } });
+  exact.addEventListener('input', onExact);
+  document.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('#variant-selects-' + sid)) setTimeout(render, 0); });
+  setTimeout(render, 50);
+
+  // Add to basket: neon (quantity = metres) plus any priced add-on lines, all in one go
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    var v = currentVariant(); if (!v || !v.available) return;
+    var sel = selections(), props = {};
+    props['Neon length'] = sel.L + (sel.L === 1 ? ' metre' : ' metres');
+    if (exact.value.trim()) props['Exact finished length required'] = exact.value.trim();
+    props['Power feed length'] = sel.F + (sel.F === 1 ? ' metre' : ' metres');
+    if (sel.cable) props['Cable colour'] = sel.cable;
+    if (sel.end) props['End type'] = sel.end;
+    var items = [{ id: v.id, quantity: sel.L, properties: props }];
+    Promise.all([addonPrice(addon('cable', sel.cable)), addonPrice(addon('end', sel.end))]).then(function (res) {
+      var link = { '_Added with': box.getAttribute('data-title') };
+      if (res[0]) items.push({ id: res[0].id, quantity: sel.F, properties: link });
+      if (res[1]) items.push({ id: res[1].id, quantity: 1, properties: link });
+      var drawer = document.querySelector('cart-drawer'), body = { items: items };
+      if (drawer && drawer.getSectionsToRender) { body.sections = drawer.getSectionsToRender().map(function (x) { return x.id; }); body.sections_url = window.location.pathname; }
+      atc.classList.add('loading'); atc.disabled = true;
+      fetch('/cart/add.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); })
+        .then(function (state) {
+          atc.classList.remove('loading'); atc.disabled = false;
+          if (state && state.status && state.status >= 400) { help.textContent = state.description || 'Sorry, that could not be added.'; help.classList.add('is-warn'); return; }
+          if (drawer && drawer.renderContents) { if (drawer.classList.contains('is-empty')) drawer.classList.remove('is-empty'); drawer.renderContents(state); }
+          else { window.location = '/cart'; }
+        })
+        .catch(function () { atc.classList.remove('loading'); atc.disabled = false; });
+    });
+  }, true);
+})();
+</script>
+{%- endif -%}
+
 <script type="application/ld+json">
   {{ product | structured_data }}
 </script>
@@ -668,6 +835,8 @@
       "step": 1,
       "default": 4
     },
+    { "type": "header", "content": "Neon flex (sold by the metre)" },
+    { "type": "checkbox", "id": "neon_mode", "label": "Neon flex mode", "info": "Adds length, power feed, cable colour, end type and exact-length boxes. Quantity becomes metres. Used by the neon-flex template.", "default": false },
     { "type": "header", "content": "Price on request" },
     { "type": "checkbox", "id": "quote_mode", "label": "Price on request mode", "info": "Hides the price and Add to basket, and shows an enquiry form instead. Used by the price-on-request template.", "default": false },
     { "type": "text", "id": "quote_heading", "label": "Enquiry heading", "default": "Request a quote" },
