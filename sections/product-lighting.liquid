@@ -29,7 +29,7 @@
 <div class="pp-hero color-{{ section.settings.hero_scheme }} gradient" style="--paper: rgb(var(--color-background)); --paper-2: rgb(var(--color-background)); --bark: rgb(var(--color-background)); --ink: rgb(var(--color-foreground)); --ink-soft: rgba(var(--color-foreground), 0.68);">
   <div class="wrap">
 
-    <div class="pp-hero__grid">
+    <div class="pp-hero__grid{% if section.settings.neon_mode or section.settings.quote_mode %} pp-hero__grid--left-sticky{% endif %}" data-pp-grid>
 
       <!-- Gallery -->
       <div class="pp-left">
@@ -139,7 +139,11 @@
         {%- render 'member-price', product: product, variant: pp_variant, dom_id: pp_member_id -%}
 
         {%- if product.description != blank -%}
-          <div class="pp-desc">{{ product.description }}</div>
+          {%- if section.settings.neon_mode -%}
+            <details class="pp-desc pp-desc--fold"><summary>Product description</summary>{{ product.description }}</details>
+          {%- else -%}
+            <div class="pp-desc">{{ product.description }}</div>
+          {%- endif -%}
         {%- endif -%}
 
         {%- comment -%} Buy box — variants + ATC + delivery {%- endcomment -%}
@@ -767,6 +771,26 @@
         .catch(function () { atc.classList.remove('loading'); atc.disabled = false; });
     });
   }, true);
+})();
+</script>
+{%- endif -%}
+
+{%- if section.settings.neon_mode or section.settings.quote_mode -%}
+<script>
+(function () {
+  var grid = document.querySelector('[data-pp-grid]');
+  if (!grid) return;
+  var left = grid.querySelector('.pp-left');
+  if (!left) return;
+  function fit() {
+    var gap = 16, header = 84;
+    var top = Math.min(header, window.innerHeight - left.offsetHeight - gap);
+    grid.style.setProperty('--pp-left-top', top + 'px');
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(left);
 })();
 </script>
 {%- endif -%}

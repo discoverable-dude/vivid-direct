@@ -1012,3 +1012,15 @@
 .pp-neon__total { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.14)); font-size: 15px; line-height: 1.5; }
 .pp-neon__total small { opacity: .75; font-size: 12px; }
 @media (max-width: 640px) { .pp-neon__grid { grid-template-columns: 1fr; } }
+
+/* Neon and price-on-request pages: the left column (gallery and add-ons) travels with the scroll,
+   and the long right column scrolls normally. Description is folded to keep the right side short. */
+@media (min-width: 861px) {
+  .pp-hero__grid--left-sticky .pp-info { position: static; }
+  .pp-hero__grid--left-sticky .pp-left { position: sticky; top: var(--pp-left-top, 84px); align-self: start; }
+}
+.pp-desc--fold { border-top: 1px solid var(--line, rgba(255,255,255,.14)); padding-top: 4px; }
+.pp-desc--fold > summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.pp-desc--fold > summary::-webkit-details-marker { display: none; }
+.pp-desc--fold > summary::after { content: '+'; font-size: 20px; line-height: 1; }
+.pp-desc--fold[open] > summary::after { content: '\2212'; }
