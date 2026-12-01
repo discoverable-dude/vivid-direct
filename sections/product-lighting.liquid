@@ -140,7 +140,10 @@
 
         {%- if product.description != blank -%}
           {%- if section.settings.neon_mode -%}
-            <details class="pp-desc pp-desc--fold"><summary>Product description</summary>{{ product.description }}</details>
+            <div class="pp-desc pp-desc--fold" data-desc-fold>
+              <div class="pp-desc__body" id="pp-desc-body-{{ section.id }}">{{ product.description }}</div>
+              <button type="button" class="pp-desc__more" data-desc-more aria-expanded="false" aria-controls="pp-desc-body-{{ section.id }}" hidden>Read more</button>
+            </div>
           {%- else -%}
             <div class="pp-desc">{{ product.description }}</div>
           {%- endif -%}
@@ -791,6 +794,35 @@
   window.addEventListener('resize', fit);
   window.addEventListener('load', fit);
   if (window.ResizeObserver) new ResizeObserver(fit).observe(left);
+
+  // Folded description: show the first few lines, "Read more" opens the rest
+  var fold = grid.querySelector('[data-desc-fold]');
+  if (fold) {
+    var body = fold.querySelector('.pp-desc__body'), more = fold.querySelector('[data-desc-more]');
+    (function () {
+      var el = fold, col = '';
+      while (el && el !== document.documentElement) {
+        var c = getComputedStyle(el).backgroundColor;
+        if (c && c !== 'transparent' && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(c)) { col = c; break; }
+        el = el.parentElement;
+      }
+      if (col) fold.style.setProperty('--pp-fade', col);
+    })();
+    function check() {
+      if (fold.classList.contains('is-open')) { more.hidden = false; return; }
+      more.hidden = body.scrollHeight <= body.clientHeight + 2;
+      if (more.hidden) fold.classList.add('is-short');
+    }
+    more.addEventListener('click', function () {
+      var open = fold.classList.toggle('is-open');
+      more.textContent = open ? 'Show less' : 'Read more';
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      fit();
+    });
+    check();
+    window.addEventListener('load', check);
+    window.addEventListener('resize', check);
+  }
 })();
 </script>
 {%- endif -%}
