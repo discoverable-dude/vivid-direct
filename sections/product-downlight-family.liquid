@@ -78,6 +78,7 @@
           <div class="pp-gallery__thumbs">
             {%- for img in product.images limit: 20 -%}
               <button class="pp-gallery__thumb{% if forloop.first %} is-active{% endif %}"
+                      data-image-id="{{ img.id }}"
                       data-src="{{ img | image_url: width: 1400 }}"
                       data-alt="{{ img.alt | default: product.title | escape }}"
                       type="button"
@@ -666,12 +667,22 @@
       })[0];
     };
 
+    // When the chosen variant has its own picture, show it in the gallery
+    var selectVariantImage = function (variant) {
+      var fi = variant && variant.featured_image;
+      if (!fi) return;
+      var thumb = document.querySelector('.pp-gallery__thumb[data-image-id="' + fi.id + '"]');
+      if (thumb) { thumb.click(); return; }
+      if (mainImg && fi.src) { mainImg.src = fi.src + (fi.src.indexOf('?') > -1 ? '&' : '?') + 'width=1400'; mainImg.removeAttribute('srcset'); }
+    };
+
     var applyVariant = function (variant) {
       if (!variant) {
         if (atcBtn) { atcBtn.disabled = true; atcBtn.classList.add('pp-atc--sold'); atcBtn.querySelector('span').textContent = 'Unavailable'; }
         return;
       }
       if (vidInput) vidInput.value = variant.id;
+      selectVariantImage(variant);
       if (mainImg && variant.featured_image && variant.featured_image.src) {
         var vSrc = variant.featured_image.src + (variant.featured_image.src.indexOf('?') > -1 ? '&' : '?') + 'width=1400';
         if (mainImg.src !== vSrc) { mainImg.src = vSrc; mainImg.alt = variant.featured_image.alt || ''; }
