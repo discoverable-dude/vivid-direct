@@ -1025,3 +1025,6 @@
 .pp-desc--fold.is-open .pp-desc__body { max-height: none; overflow: visible; }
 .pp-desc--fold.is-open .pp-desc__body::after, .pp-desc--fold.is-short .pp-desc__body::after { display: none; }
 .pp-desc__more { margin: 6px 0 0; padding: 0; background: none; border: 0; font: inherit; font-size: 14px; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.pp-quote__about { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: rgba(245,184,46,.16); font-size: 14px; line-height: 1.4; }
+.pp-quote__about:empty { display: none; }

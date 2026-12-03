@@ -234,6 +234,8 @@
                   {%- if form.errors -%}
                     <div class="pp-quote__err" role="alert">{{ form.errors | default_errors }}</div>
                   {%- endif -%}
+                  <p class="pp-quote__about" data-quote-about></p>
+                  <input type="hidden" name="contact[Selected version]" value="" data-quote-variant>
                   <input type="hidden" name="contact[Enquiry type]" value="Price on request">
                   <input type="hidden" name="contact[Product]" value="{{ product.title | escape }}">
                   <input type="hidden" name="contact[SKU]" value="{{ pp_variant.sku | escape }}">
@@ -259,6 +261,25 @@
                   if (!form) return;
                   var holder = form.querySelector('[data-quote-opts]'), sum = form.querySelector('[data-quote-summary]');
                   if (!holder || !sum) return;
+                  var secId = {{ section.id | json }};
+                  var vidEl = document.getElementById('pp-vid-' + secId), vJson = document.getElementById('pp-variants-' + secId);
+                  var aboutEl = form.querySelector('[data-quote-about]'), varEl = form.querySelector('[data-quote-variant]');
+                  var skuEl = form.querySelector('[name="contact[SKU]"]'), prodName = {{ product.title | json }};
+                  var allVariants = [];
+                  try { allVariants = JSON.parse((vJson || {}).textContent || '[]'); } catch (e) {}
+                  function showSelection() {
+                    if (!aboutEl) return;
+                    var id = vidEl && parseInt(vidEl.value, 10);
+                    var v = allVariants.filter(function (x) { return x.id === id; })[0];
+                    var label = v && allVariants.length > 1 && v.title && v.title !== 'Default Title' ? v.title : '';
+                    aboutEl.innerHTML = label ? 'Enquiring about <strong></strong>' : '';
+                    if (label) aboutEl.querySelector('strong').textContent = prodName + ', ' + label;
+                    if (varEl) varEl.value = label;
+                    if (skuEl && v && v.sku) skuEl.value = v.sku;
+                  }
+                  showSelection();
+                  document.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('[id^="variant-selects-"]')) setTimeout(showSelection, 0); });
+                  form.addEventListener('submit', showSelection);
                   var groups = [];
                   document.querySelectorAll('.pp-desc details').forEach(function (d) {
                     var s = d.querySelector('summary'), lis = d.querySelectorAll('li');
